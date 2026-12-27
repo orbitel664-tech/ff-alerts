@@ -1,0 +1,78 @@
+import os
+import json
+from datetime import datetime, timedelta, timezone
+import requests
+
+FEED_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
+CHAT_ID = os.environ["CHAT_ID"]
+
+CURRENCIES = {"USD", "GBP", "EUR", "JPY", "CAD", "CHF"}
+ALERT_MINUTES_BEFORE = 15
+SENT_KEYS_FILE = "sent_alerts.json"
+
+
+def load_sent():
+    if os.path.exists(SENT_KEYS_FILE):
+        with open(SENT_KEYS_FILE, "r", encoding="utf-8") as f:
+            return set(json.load(f))
+    return set()
+
+
+def save_sent(sent_set):
+    with open(SENT_KEYS_FILE, "w", encoding="utf-8") as f:
+        json.dump(sorted(sent_set), f)
+
+
+def send_telegram(text: str):
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+    resp = requests.post(url, json={"chat_id": CHAT_ID, "text": text}, timeout=15)
+    resp.raise_for_status()
+
+
+def run():
+    resp = requests.get(FEED_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+    resp.raise_for_status()
+    events = resp.json()
+
+    now_utc = datetime.now(timezone.utc)
+    sent = load_sent()
+    changed = False
+
+    for ev in events:
+        if ev.get("impact") != "High":
+            continue
+        ccy = ev.get("country", "")
+        if ccy not in CURRENCIES:
+            continue
+
+        raw_date = ev.get("date")
+        if not raw_date:
+            continue
+
+        ev_utc = datetime.fromisoformat(raw_date).astimezone(timezone.utc)
+        alert_time = ev_utc - timedelta(minutes=ALERT_MINUTES_BEFORE)
+        key = f"{ccy}|{ev.get('title', 'Event')}|{ev_utc.isoformat()}"
+
+        if key in sent:
+            continue
+
+        if alert_time <= now_utc <= ev_utc + timedelta(minutes=2):
+            mins_left = max(0, int((ev_utc - now_utc).total_seconds() // 60))
+            wat_time = ev_utc.astimezone(timezone(timedelta(hours=1)))
+            msg = (
+                f"RED FOLDER IN ~{mins_left}m\n"
+                f"{ccy}: {ev.get('title', 'Event')}\n"
+                f"Release: {wat_time.strftime('%a %H:%M WAT')}\n"
+                f"Forecast: {ev.get('forecast') or '-'} | Prev: {ev.get('previous') or '-'}"
+            )
+            send_telegram(msg)
+            sent.add(key)
+            changed = True
+
+    if changed:
+        save_sent(sent)
+
+
+if __name__ == "__main__":
+    run()
