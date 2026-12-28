@@ -26,8 +26,19 @@ def save_sent(sent_set):
 
 def send_telegram(text: str):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    resp = requests.post(url, json={"chat_id": CHAT_ID, "text": text}, timeout=15)
-    resp.raise_for_status()
+    chat_ids = [cid.strip() for cid in str(CHAT_ID).split(",") if cid.strip()]
+
+    if not chat_ids:
+        raise ValueError("CHAT_ID is empty; add at least one numeric Telegram chat ID.")
+
+    failures = []
+    for cid in chat_ids:
+        resp = requests.post(url, json={"chat_id": cid, "text": text}, timeout=15)
+        if not resp.ok:
+            failures.append(f"{cid}: HTTP {resp.status_code} ({resp.text})")
+
+    if failures:
+        raise RuntimeError("Failed to send Telegram alert to: " + "; ".join(failures))
 
 
 def run():
