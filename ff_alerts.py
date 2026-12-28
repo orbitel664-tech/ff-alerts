@@ -57,7 +57,7 @@ def run():
         if key in sent:
             continue
 
-        if alert_time <= now_utc <= ev_utc + timedelta(minutes=2):
+        if alert_time <= now_utc < ev_utc:
             mins_left = max(0, int((ev_utc - now_utc).total_seconds() // 60))
             wat_time = ev_utc.astimezone(timezone(timedelta(hours=1)))
             msg = (
