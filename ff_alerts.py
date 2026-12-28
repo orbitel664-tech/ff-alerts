@@ -7,7 +7,7 @@ FEED_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-CURRENCIES = {"USD", "GBP", "EUR", "JPY", "CAD", "CHF"}
+CURRENCIES = CURRENCIES = {"USD", "GBP", "EUR", "JPY", "CAD", "CHF", "AUD"}
 ALERT_MINUTES_BEFORE = 15
 SENT_KEYS_FILE = "sent_alerts.json"
 
