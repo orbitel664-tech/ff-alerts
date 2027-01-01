@@ -6,7 +6,7 @@ import requests
 FEED_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
-
+NTFY_TOPIC = os.getenv("NTFY_TOPIC")
 CURRENCIES = {"USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD"}
 ALERT_MINUTES_BEFORE = 15
 SENT_KEYS_FILE = "sent_alerts.json"
@@ -23,7 +23,23 @@ def save_sent(sent_set):
     with open(SENT_KEYS_FILE, "w", encoding="utf-8") as f:
         json.dump(sorted(sent_set), f)
 
-
+def send_ntfy(message: str, title: str = "Forex Factory", priority: str = "5"):
+    if not NTFY_TOPIC:
+        print("NTFY_TOPIC not set, skipping ntfy alert.")
+        return
+    try:
+        requests.post(
+            f"https://ntfy.sh/{NTFY_TOPIC}",
+            data=message.encode("utf-8"),
+            headers={
+                "Title": title,
+                "Priority": priority,
+                "Tags": "rotating_light",
+            },
+            timeout=10,
+        )
+    except Exception as e:
+        print(f"ntfy error: {e}")
 def send_telegram(text: str):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
     chat_ids = [cid.strip() for cid in str(CHAT_ID).split(",") if cid.strip()]
@@ -78,6 +94,7 @@ def run():
                 f"Forecast: {ev.get('forecast') or '-'} | Prev: {ev.get('previous') or '-'}"
             )
             send_telegram(msg)
+            send_ntfy(msg)
             sent.add(key)
             changed = True
 
